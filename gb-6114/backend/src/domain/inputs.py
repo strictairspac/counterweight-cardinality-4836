@@ -57,3 +57,9 @@ def parse(payload):
     if len({item.code for item in checks}) != len(checks):
         raise ValueError("复检号重复")
     return calibration, inspection, checks
+
+
+def planned_queries(payload):
+    """Number of database measurements a batch will seek to authorise."""
+    return len(parse(payload)[2])
+

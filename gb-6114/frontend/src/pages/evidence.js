@@ -1,7 +1,8 @@
 import { api } from "../api/workbench.js";
 import { errorText, field } from "../components/common/fields.js";
 import { empty, pageHeading, section } from "../components/common/panel.js";
-import { resultTable } from "../components/common/table.js";
+import { quotaLine } from "../components/common/quota.js";
+import { resultTable, table } from "../components/common/table.js";
 import { submit } from "../hooks/submit.js";
 import { el } from "../utils/dom.js";
 import { cell, download, time } from "../utils/format.js";
@@ -19,6 +20,13 @@ function signature(review) {
     el("strong", {}, `已签署 · ${review.actor}`), el("p", {}, review.note), el("time", {}, time(review.created_at)));
 }
 
+function ledgerTable(ledger) {
+  return ledger.length ? table(["序", "复检号", "重量档", "槽宽档", "扣次", "结果", "实测", "说明", "扣次时间"],
+    ledger.map(entry => [entry.ordinal, entry["复检号"], entry["重量档"], entry["槽宽档"], entry["扣次状态"],
+      entry["结果"], entry["实测条数"], entry["说明"] ?? "—", time(entry["扣次时间"])]), "查库扣次台账") :
+    empty("此批次没有扣次记录（可能额度不足，未授权任何查询）。");
+}
+
 export async function evidencePage(config, user, route) {
   const runs = (await api.runs()).filter(item => item.status === "done");
   const run = route.id ? await api.run(route.id) : runs[0];
@@ -26,7 +34,7 @@ export async function evidencePage(config, user, route) {
     pageHeading(config.modules[3], null), empty("成功执行一个批次后可以查看、签核和下载证据。"),
     el("a", {href: "#runs"}, config.modules[2]));
 
-  const review = await api.review(run.id);
+  const [review, ledger] = await Promise.all([api.review(run.id), api.ledger(run.id)]);
   const issue = errorText();
   const button = el("button", {type: "button", onclick: async () => {
     button.disabled = true;
@@ -52,6 +60,9 @@ export async function evidencePage(config, user, route) {
       el("details", {}, el("summary", {}, "证据摘要"), el("code", {}, run.digest))),
     el("dl", {class: "metrics"}, Object.entries(run.result.metrics).map(([label, value]) =>
       el("div", {}, el("dt", {}, label), el("dd", {}, cell(value))))),
+    run.quota ? section("班次额度结算", el("p", {"data-testid": "evidence-quota"},
+      `${run.quota.shift_key} · 计划 ${run.quota.planned} 次，获批 ${run.quota.granted} 次，已扣 ${run.quota.charged} 次，退回 ${run.quota.released} 次，额度不足 ${run.quota.denied} 次。`)) : null,
+    section("查库扣次台账", ledgerTable(ledger)),
     section("业务结果明细", run.result.rows.length ? resultTable(run.result.rows) : empty("此批次无明细。")),
     section("复核签署", signing));
 }

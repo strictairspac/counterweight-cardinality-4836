@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import text
 
 from src.config.resources import cache, engine
+from src.config.settings import PROBE_TIMEOUT_MS, SHIFT_HOURS, SHIFT_QUERY_QUOTA
 from src.controllers.access import identity
 from src.domain.scenario import CONFIG
 from src.services.audit import history
@@ -19,7 +20,13 @@ def health():
 
 @router.get("/workbench")
 def workbench():
-    return {**CONFIG, "engine": "PostgreSQL 16" if engine.dialect.name == "postgresql" else "MySQL 8.0"}
+    return {
+        **CONFIG,
+        "engine": "PostgreSQL 16" if engine.dialect.name == "postgresql" else "MySQL 8.0",
+        "shift_hours": SHIFT_HOURS,
+        "shift_query_quota": SHIFT_QUERY_QUOTA,
+        "probe_timeout_ms": PROBE_TIMEOUT_MS,
+    }
 
 
 @router.get("/audit", dependencies=[Depends(identity)])

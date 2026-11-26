@@ -1,5 +1,6 @@
 import { api } from "../api/workbench.js";
 import { empty, pageHeading, section } from "../components/common/panel.js";
+import { quotaLine } from "../components/common/quota.js";
 import { status } from "../components/common/status.js";
 import { table } from "../components/common/table.js";
 import { poll } from "../hooks/poll.js";
@@ -8,7 +9,9 @@ import { time } from "../utils/format.js";
 
 function reportState(run) {
   return el("div", {class: "stack", id: "run-state"}, status(run.status),
-    el("p", {}, run.status === "queued" ? "后台正在处理，页面会自动更新。" : run.failure || run.result?.summary),
+    el("p", {}, run.status === "queued" ? "后台正在处理，页面会自动更新。" :
+      run.status === "running" ? "正在逐条授权并核验查询，页面会自动更新。" : run.failure || run.result?.summary),
+    run.quota ? el("p", {class: "hint", "data-testid": "run-quota"}, quotaLine(run.quota)) : null,
     run.status === "done" ? el("a", {class: "button", href: `#evidence/${run.id}`}, "查看业务证据") : null);
 }
 
@@ -24,18 +27,18 @@ export async function runsPage(config, route, signal) {
         const badge = document.querySelector(`[data-run="${next.id}"] .status`);
         if (badge) badge.replaceWith(status(next.status));
       }
-      return next.status === "queued";
+      return next.status === "queued" || next.status === "running";
     } catch (error) {
       if (!signal.aborted) detail.append(el("p", {role: "alert"}, error.message));
       return false;
     }
   }
-  if (latest?.status === "queued") poll(refresh, signal);
+  if (latest?.status === "queued" || latest?.status === "running") poll(refresh, signal);
   return el("div", {class: "page"},
     pageHeading(config.modules[2], config.parameter_label),
     latest ? section(latest.case_title, detail) : detail,
-    section("执行批次", items.length ? table(["资料", "编号", "参数", "状态", "提交时间"],
+    section("执行批次", items.length ? table(["资料", "编号", "参数", "额度", "状态", "提交时间"],
       items.map(run => [el("a", {"data-run": run.id, href: `#runs/${run.id}`}, run.case_title), run.id,
-        run.parameter, el("span", {"data-run": run.id}, status(run.status)), time(run.created_at)]), "执行批次") :
+        run.parameter, quotaLine(run.quota), el("span", {"data-run": run.id}, status(run.status)), time(run.created_at)]), "执行批次") :
       empty("暂无执行记录。")));
 }

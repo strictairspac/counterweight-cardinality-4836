@@ -34,8 +34,15 @@ def joint_frequencies(db, table):
     return {(row.mass, row.slot_band): row.pieces for row in rows}
 
 
-def actual_count(db, table, check):
-    return db.execute(text(f"""
-        SELECT COUNT(*) FROM {table}
-        WHERE phase = 1 AND mass = :mass AND slot_band = :slot
-    """), {"mass": check.mass, "slot": check.slot}).scalar_one()
+def actual_count(db, table, check, timeout_ms):
+    """Run the verification COUNT, bounded by the shift's per-query timeout.
+
+    On MySQL the MAX_EXECUTION_TIME hint turns a slow verification into error
+    3024 for this statement only. A timeout is still a charged query, so the
+    caller settles it as 查库失败 rather than rolling it back.
+    """
+    sql = f"SELECT COUNT(*) FROM {table} WHERE phase = 1 AND mass = :mass AND slot_band = :slot"
+    if db.dialect.name == "mysql":
+        sql = (f"SELECT /*+ MAX_EXECUTION_TIME({int(timeout_ms)}) */ COUNT(*) FROM {table} "
+               "WHERE phase = 1 AND mass = :mass AND slot_band = :slot")
+    return db.execute(text(sql), {"mass": check.mass, "slot": check.slot}).scalar_one()

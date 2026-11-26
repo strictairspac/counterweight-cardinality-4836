@@ -6,6 +6,17 @@ class RunInput(BaseModel):
     parameter: int = Field(strict=True, ge=1)
 
 
+class RunQuota(BaseModel):
+    shift_key: str
+    quota: int
+    planned: int
+    granted: int
+    issued: int
+    released: int
+    denied: int
+    charged: int
+
+
 class RunEntry(BaseModel):
     id: int
     case_id: int
@@ -18,3 +29,4 @@ class RunEntry(BaseModel):
     result: dict | None
     failure: str | None
     digest: str | None
+    quota: RunQuota | None = None

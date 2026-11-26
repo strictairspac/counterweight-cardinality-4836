@@ -1,17 +1,22 @@
 import { api } from "../api/workbench.js";
 import { errorText, field } from "../components/common/fields.js";
 import { empty, pageHeading, section } from "../components/common/panel.js";
+import { shiftBadge } from "../components/common/quota.js";
 import { table } from "../components/common/table.js";
 import { submit } from "../hooks/submit.js";
 import { navigate } from "../router/router.js";
 import { el } from "../utils/dom.js";
 
-function queueForm(config, selected) {
+function queueForm(config, selected, shift) {
+  const checks = Array.isArray(selected.payload?.checks) ? selected.payload.checks.length : 0;
+  const note = checks > (shift?.available ?? 0)
+    ? `本批需要 ${checks} 次实测，本班仅剩 ${shift?.available ?? 0} 次；超出部分会记为「额度不足」，容量证明照常生成。`
+    : `本批将占用本班 ${checks} 次查库额度（剩余 ${shift?.available ?? 0} 次）。`;
   const form = el("form", {class: "queue-form"},
     field(config.parameter_label, el("input", {
       name: "parameter", type: "number", min: 1, max: config.max_parameter, required: true, value: config.default_parameter,
-    })),
-    el("button", {type: "submit"}, "提交执行"), errorText());
+    })), el("button", {type: "submit"}, "提交执行"),
+    el("p", {class: "hint", "data-testid": "quota-hint"}, note), errorText());
   submit(form, async values => {
     const run = await api.enqueue(selected.id, {parameter: Number(values.get("parameter"))});
     navigate(`runs/${run.id}`);
@@ -41,18 +46,19 @@ function registration(config, selected) {
 }
 
 export async function casesPage(config, user, route) {
-  const cases = await api.cases();
+  const [cases, shift] = await Promise.all([api.cases(), api.currentShift()]);
   const selected = cases.find(item => item.id === route.id) ?? cases.at(-1);
   const operator = user.role === "operator";
   return el("div", {class: "page"},
     pageHeading(config.modules[1], `${config.unit} · ${config.fixture}`),
+    shiftBadge(shift),
     section("资料目录", cases.length ? table(["编号", "名称", "说明", "操作"], cases.map(item =>
       [item.code, item.title, item.description,
         el("a", {href: `#cases/${item.id}`, "aria-current": item.id === selected?.id ? "true" : null}, "选用")]), "资料目录") :
       empty("这里还没有资料。")),
     el("div", {class: "split case-split"},
       section(selected ? selected.title : "等待选择资料", selected ?
-        [el("p", {}, selected.description), operator ? queueForm(config, selected) : empty("当前账号可查看此资料。"),
+        [el("p", {}, selected.description), operator ? queueForm(config, selected, shift) : empty("当前账号可查看此资料。"),
           el("details", {}, el("summary", {}, "查看业务数据"), el("pre", {}, JSON.stringify(selected.payload, null, 2)))] :
         empty("先登记一条资料，再提交执行。")),
       operator ? section("登记新资料", registration(config, selected)) : null));

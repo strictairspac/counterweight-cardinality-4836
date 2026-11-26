@@ -6,6 +6,7 @@ export function shell(config, user, route, page, signOut) {
   const links = routes.map((name, index) => el("a", {
     href: `#${name}`, "aria-current": route.name === name ? "page" : null,
   }, config.modules[index]));
+  links.push(el("a", {href: "#shifts", "aria-current": route.name === "shifts" ? "page" : null}, "班次额度"));
   return el("div", {class: "shell"},
     el("aside", {class: "rail"},
       el("a", {class: "brand", href: "#overview"}, config.title),
@@ -13,5 +14,5 @@ export function shell(config, user, route, page, signOut) {
       el("nav", {"aria-label": "业务模块"}, links),
       el("div", {class: "rail-user"}, el("span", {}, Roles[user.role]),
         el("button", {class: "quiet", onclick: signOut, type: "button"}, "退出"))),
-    el("main", {id: "content", class: "workspace", "data-route": route.id ? `${route.name}/${route.id}` : route.name}, page));
+    el("main", {id: "content", class: "workspace", "data-route": route.id ? `${route.name}/${route.id}` : route.key ? `${route.name}/${route.key}` : route.name}, page));
 }
